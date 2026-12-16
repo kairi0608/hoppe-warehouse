@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>よるのほっぺ倉庫 | ハムスター育成ゲーム</title>
+<style>
+:root{
+  --bg:#fdf3e3; --panel:#fffaf0; --ink:#5b4232; --sub:#9a7b63;
+  --accent:#e8843c; --accent2:#7fb069; --pink:#f2a7bb; --line:#ecd9bd;
+  --bedding:#f6dfae; --house:#c97b4a; --wheel:#e8843c;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+body{margin:0; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+  background:linear-gradient(180deg,#fdeeda,#fdf3e3 40%,#f7e8cf); color:var(--ink);}
+.wrap{max-width:860px; margin:0 auto; padding:10px 12px 40px}
+header{display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 2px 10px}
+h1{font-size:20px; margin:0; letter-spacing:.04em}
+h1 .moon{color:#e8a13c}
+.pill{background:var(--panel); border:1.5px solid var(--line); border-radius:999px;
+  padding:4px 12px; font-size:13px; font-weight:700}
+.pill.phase{background:#5b4232; color:#ffe9c9; border-color:#5b4232}
+.spacer{flex:1}
+.iconbtn{background:var(--panel); border:1.5px solid var(--line); border-radius:999px;
+  padding:5px 12px; font-size:13px; font-weight:700; color:var(--ink); cursor:pointer}
+.iconbtn:active{transform:scale(.96)}
+
+/* ===== ケージ（断面） ===== */
+.cage{position:relative; border:3px solid #b98a5e; border-radius:18px; overflow:hidden;
+  aspect-ratio:16/9.2; background:linear-gradient(180deg,#ffeedd 0%,#fff3dd 55%,var(--bedding) 55.2%,var(--bedding) 100%);
+  transition:background 1s}
+.cage.night{background:linear-gradient(180deg,#2e3350 0%,#454a6e 55%,var(--bedding) 55.2%,var(--bedding) 100%)}
+.cage.evening{background:linear-gradient(180deg,#f7c08a 0%,#fbd9ae 55%,var(--bedding) 55.2%,var(--bedding) 100%)}
+.bars{position:absolute; inset:0; pointer-events:none; opacity:.16;
+  background:repeating-linear-gradient(90deg,transparent 0 46px,#8a6748 46px 50px)}
+.zone{position:absolute; bottom:6%; font-size:11px; font-weight:700; color:#a97e57;
+  background:rgba(255,250,240,.75); padding:2px 8px; border-radius:999px}
+.zone.z1{left:3%}.zone.z2{left:44%}.zone.z3{right:3%}
+.house{position:absolute; left:4%; bottom:13%; width:21%; height:34%}
+.warehouse{position:absolute; left:26%; bottom:12%; width:13%; text-align:center}
+.warehouse .pile{font-size:clamp(10px,2.4vw,17px); line-height:1.15; word-break:break-all}
+.warehouse .label{font-size:11px; font-weight:700; color:#a97e57}
+.dish{position:absolute; left:47%; bottom:12%; width:11%}
+.bottle{position:absolute; left:60%; bottom:26%; width:5.5%}
+.wheelwrap{position:absolute; right:6%; bottom:12%; width:19%}
+.wheelwrap svg{width:100%; display:block}
+.spinning{animation:spin .45s linear infinite; transform-origin:50% 50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tunnel{position:absolute; right:1.5%; bottom:11%; width:9%}
+.dirt{position:absolute; width:9%; height:4.5%; background:radial-gradient(ellipse,#b08a5f88,transparent 70%);
+  border-radius:50%; transition:opacity .6s}
+.stars{position:absolute; inset:0; opacity:0; transition:opacity 1s; pointer-events:none;
+  background-image:radial-gradient(2px 2px at 12% 18%,#fff,transparent),radial-gradient(1.6px 1.6px at 34% 10%,#fff,transparent),
+  radial-gradient(2px 2px at 58% 22%,#ffe9a8,transparent),radial-gradient(1.6px 1.6px at 76% 12%,#fff,transparent),
+  radial-gradient(2px 2px at 90% 26%,#fff,transparent),radial-gradient(1.4px 1.4px at 46% 30%,#fff,transparent)}
+.cage.night .stars{opacity:1}
+.moonball{position:absolute; top:6%; right:7%; width:34px; height:34px; border-radius:50%;
+  background:#ffe9a8; box-shadow:0 0 22px #ffe9a8aa; opacity:0; transition:opacity 1s}
+.cage.night .moonball{opacity:1}
+
+#hamster{position:absolute; bottom:11%; left:42%; width:19%; max-width:150px;
+  transition:left 1.1s ease-in-out; cursor:pointer; z-index:5}
+#hamster svg{width:100%; display:block; overflow:visible}
+.bob{animation:bob .5s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-3%)}}
+.flip{transform:scaleX(-1)}
+.bubble{position:absolute; z-index:6; background:#fff; border:2px solid var(--line); border-radius:14px;
+  padding:6px 11px; font-size:13px; font-weight:700; max-width:46%; transition:left 1.1s ease-in-out, opacity .3s;
+  box-shadow:0 3px 10px #00000014}
+.bubble::after{content:""; position:absolute; left:26px; bottom:-8px; width:12px; height:12px;
+  background:#fff; border-right:2px solid var(--line); border-bottom:2px solid var(--line); transform:rotate(45deg)}
+.hearts{position:absolute; z-index:7; font-size:18px; pointer-events:none; animation:floatup 1.4s ease-out forwards}
+@keyframes floatup{from{opacity:1; transform:translateY(0)}to{opacity:0; transform:translateY(-56px)}}
+
+/* ===== ステータス ===== */
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:8px; margin:12px 0}
+.stat{background:var(--panel); border:1.5px solid var(--line); border-radius:14px; padding:8px 11px}
+.stat .name{font-size:12px; font-weight:700; color:var(--sub); display:flex; justify-content:space-between}
+.bar{height:9px; background:#f0e2c8; border-radius:99px; margin-top:5px; overflow:hidden}
+.bar i{display:block; height:100%; border-radius:99px; transition:width .6s}
+.identity{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px}
+
+/* ===== アクション ===== */
+.panel{background:var(--panel); border:1.5px solid var(--line); border-radius:18px; padding:14px}
+.panel h2{margin:0 0 4px; font-size:16px}
+.panel .desc{font-size:13px; color:var(--sub); margin:0 0 12px; line-height:1.6}
+.actions{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:9px}
+.act{border:2px solid var(--line); background:#fff; border-radius:16px; padding:12px 10px;
+  font-family:inherit; cursor:pointer; text-align:left; color:var(--ink); transition:transform .08s,border-color .15s}
+.act:hover{border-color:var(--accent)}
+.act:active{transform:scale(.97)}
+.act:disabled{opacity:.42; cursor:default}
+.act .t{font-size:15px; font-weight:800}
+.act .d{font-size:12px; color:var(--sub); margin-top:3px; line-height:1.5}
+.act.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.act.primary .d{color:#ffe3cc}
+.act.green{background:var(--accent2); border-color:var(--accent2); color:#fff}
+.act.green .d{color:#e4f2da}
+.toggle{display:flex; gap:8px; margin-bottom:12px}
+.toggle button{flex:1; padding:10px; border-radius:999px; border:2px solid var(--line);
+  background:#fff; font-family:inherit; font-weight:800; font-size:14px; color:var(--sub); cursor:pointer}
+.toggle button.on{background:#5b4232; color:#ffe9c9; border-color:#5b4232}
+.foods{display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:9px; margin-bottom:12px}
+.food{border:2px solid var(--line); background:#fff; border-radius:16px; padding:10px 8px;
+  font-family:inherit; cursor:pointer; color:var(--ink); text-align:center}
+.food:hover{border-color:var(--accent)} .food:active{transform:scale(.96)}
+.food:disabled{opacity:.42}
+.food .e{font-size:28px} .food .n{font-weight:800; font-size:13px; margin-top:2px}
+.food .p{font-size:11px; color:var(--sub)}
+.log{margin-top:12px; background:#fff8ec; border:1.5px dashed var(--line); border-radius:14px;
+  padding:10px 13px; font-size:13.5px; line-height:1.75; min-height:52px}
+.log b{color:var(--accent)}
+.tabs{display:flex; gap:8px; margin:14px 0 10px}
+.tabs button{flex:1; padding:10px; border-radius:14px; border:1.5px solid var(--line);
+  background:var(--panel); font-family:inherit; font-weight:800; font-size:14px; color:var(--sub); cursor:pointer}
+.tabs button.on{background:#5b4232; color:#ffe9c9}
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:9px}
+.cell{background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:10px 6px; text-align:center}
+.cell .e{font-size:26px}.cell .n{font-size:12px;font-weight:800;margin-top:2px}
+.cell .d{font-size:11px;color:var(--sub);line-height:1.45}
+.cell.locked{opacity:.45}
+.cell button{margin-top:6px; border:none; background:var(--accent); color:#fff; font-weight:800;
+  border-radius:999px; padding:5px 12px; font-family:inherit; cursor:pointer; font-size:12px}
+.cell button:disabled{background:#d8c6a8}
+.swatch{width:34px;height:34px;border-radius:50%;margin:2px auto;border:2px solid #00000018}
+.diary{font-size:13.5px; line-height:1.9}
+.diary div{border-bottom:1px dashed var(--line); padding:5px 2px}
+.diary .day{color:var(--accent); font-weight:800; margin-right:8px}
+
+/* ミニゲーム */
+.gauge{position:relative; height:26px; background:#f0e2c8; border-radius:99px; margin:14px 0; overflow:hidden}
+.gauge .zone-good{position:absolute; top:0; bottom:0; background:#bfe3a8}
+.gauge .zone-best{position:absolute; top:0; bottom:0; background:#7fb069}
+.gauge .marker{position:absolute; top:-2px; bottom:-2px; width:6px; background:#5b4232; border-radius:3px}
+.bigbtn{width:100%; padding:15px; border:none; border-radius:16px; background:var(--accent);
+  color:#fff; font-size:17px; font-weight:800; font-family:inherit; cursor:pointer}
+.bigbtn:active{transform:scale(.98)}
+
+/* モーダル */
+.overlay{position:fixed; inset:0; background:#4a342388; display:none; align-items:center; justify-content:center; z-index:50; padding:16px}
+.overlay.show{display:flex}
+.modal{background:var(--panel); border-radius:22px; padding:24px; max-width:580px; width:100%; text-align:center;
+  box-shadow:0 18px 50px #00000033}
+.modal h2{margin:6px 0 8px} .modal p{color:var(--sub); font-size:14px; line-height:1.7}
+.modal input{width:100%; padding:13px; font-size:17px; text-align:center; border:2px solid var(--line);
+  border-radius:14px; font-family:inherit; margin:10px 0 14px; color:var(--ink)}
+
+.species{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:12px 0;text-align:left}
+.sp{border:2px solid var(--line);background:#fff;border-radius:14px;padding:9px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.sp.on{border-color:var(--accent);background:#fff3e2}
+.sp .dot{width:26px;height:26px;border-radius:50%;border:2px solid #00000015;margin-bottom:4px}
+.sp .n{font-weight:800;font-size:13px}.sp .d{font-size:11px;color:var(--sub);line-height:1.5}
+.rarity{font-size:10px;font-weight:800;border-radius:99px;padding:1px 7px;color:#fff}
+.rN{background:#b8a88f}.rR{background:#5db8a6}.rSR{background:#e8b93c}
+.gachaResult{font-size:15px;font-weight:800;text-align:center;padding:12px;background:#fff3e2;border-radius:14px;margin-bottom:12px}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+.plot{background:linear-gradient(180deg,#eaf5dc,#d9ecc4);border:2px solid #b9d69a;border-radius:16px;padding:12px;text-align:center}
+.plot .e{font-size:36px}.plot .n{font-weight:800;font-size:13px}.plot .d{font-size:11.5px;color:#6b7d55;line-height:1.55}
+.plot button,.recipe button{margin-top:7px;border:none;background:var(--accent2);color:#fff;font-weight:800;border-radius:999px;padding:6px 14px;font-family:inherit;cursor:pointer;font-size:12.5px}
+.plot button:disabled,.recipe button:disabled{background:#c9c2ae}
+.recipe{display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.recipe .e{font-size:30px}.recipe .n{font-weight:800;font-size:14px}.recipe .d{font-size:12px;color:var(--sub);line-height:1.55}
+.inv{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.furniture{position:absolute;z-index:3;font-size:clamp(18px,4.4vw,34px);filter:drop-shadow(0 3px 3px #0002)}
+@media (max-width:560px){
+  h1{font-size:17px} .cage{aspect-ratio:4/3.4} #hamster{width:26%}
+  .bubble{font-size:12px} .actions{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="moon">☾</span> よるのほっぺ倉庫</h1>
+    <span class="pill phase" id="phasePill">朝</span>
+    <span class="pill" id="dayPill">1日目</span>
+    <span class="pill">🌻 <span id="coins">0</span> 種コイン</span>
+    <span class="spacer"></span>
+    <button class="iconbtn" id="fsBtn">⛶ 全画面</button>
+    <button class="iconbtn" id="resetBtn">はじめから</button>
+  </header>
+
+  <div class="cage" id="cage">
+    <div class="stars"></div><div class="moonball"></div>
+    <svg class="house" viewBox="0 0 100 80"><path d="M8 78 L8 38 L50 8 L92 38 L92 78 Z" fill="var(--house)"/>
+      <path d="M2 40 L50 4 L98 40 L90 40 L50 12 L10 40 Z" fill="#8a5636"/>
+      <ellipse cx="50" cy="60" rx="17" ry="18" fill="#4a3423"/></svg>
+    <div class="warehouse"><div class="pile" id="pile"></div><div class="label">倉庫 <span id="stockNum">0</span></div></div>
+    <svg class="dish" viewBox="0 0 100 46"><ellipse cx="50" cy="16" rx="34" ry="11" fill="#d9a05b"/>
+      <path d="M10 16 L22 42 L78 42 L90 16 Z" fill="#f2a7bb"/><ellipse cx="50" cy="16" rx="40" ry="8" fill="#f7c3d2"/></svg>
+    <svg class="bottle" viewBox="0 0 30 90"><rect x="6" y="2" width="18" height="58" rx="8" fill="#bfe0f2" opacity=".85"/>
+      <rect x="6" y="26" width="18" height="34" rx="8" fill="#7fc4ea"/><rect x="12" y="60" width="6" height="22" fill="#9a9a9a"/>
+      <circle cx="15" cy="84" r="4" fill="#6b6b6b"/></svg>
+    <div class="wheelwrap"><svg viewBox="0 0 100 108">
+      <path d="M50 62 L26 104 M50 62 L74 104" stroke="#8a6748" stroke-width="6" stroke-linecap="round"/>
+      <g id="wheelSvg"><circle cx="50" cy="46" r="40" fill="none" stroke="var(--wheel)" stroke-width="9"/>
+      <circle cx="50" cy="46" r="30" fill="none" stroke="var(--wheel)" stroke-width="3" opacity=".55"/>
+      <path d="M50 8 V84 M12 46 H88 M23 19 L77 73 M77 19 L23 73" stroke="var(--wheel)" stroke-width="3.5" opacity=".7"/></g>
+      <circle cx="50" cy="46" r="6" fill="#8a6748"/></svg></div>
+    <svg class="tunnel" viewBox="0 0 80 70"><path d="M6 68 L6 34 Q40 -6 74 34 L74 68 Z" fill="#a8c69f"/>
+      <ellipse cx="40" cy="50" rx="19" ry="18" fill="#3c4a38"/></svg>
+    <div class="dirt" id="dirt1" style="left:36%;bottom:12%"></div>
+    <div class="dirt" id="dirt2" style="left:64%;bottom:13%"></div>
+    <div class="dirt" id="dirt3" style="left:52%;bottom:16%"></div>
+    <div id="furnitureLayer"></div>
+    <div class="zone z1">巣穴・倉庫</div><div class="zone z2">生活エリア</div><div class="zone z3">回し車・トンネル</div>
+
+    <div id="hamster" title="なでる">
+      <svg viewBox="0 0 200 170" id="hamSvg">
+        <ellipse id="tail" cx="34" cy="118" rx="14" ry="10" fill="#f3e3cf"/>
+        <path id="stripe" d="M100 30 Q104 60 100 92" stroke="#8a6748" stroke-width="7" fill="none" stroke-linecap="round" opacity="0"/>
+        <ellipse cx="100" cy="104" rx="72" ry="58" class="furMain" fill="#f7c873"/>
+        <ellipse cx="100" cy="122" rx="48" ry="38" fill="#fff3dd"/>
+        <circle cx="52" cy="42" r="20" class="furMain" fill="#f7c873"/><circle cx="52" cy="42" r="10" fill="#f2a7bb"/>
+        <circle cx="148" cy="42" r="20" class="furMain" fill="#f7c873"/><circle cx="148" cy="42" r="10" fill="#f2a7bb"/>
+        <ellipse cx="100" cy="76" rx="56" ry="48" class="furLight" fill="#f9d189"/>
+        <ellipse cx="100" cy="92" rx="34" ry="27" fill="#fff3dd"/>
+        <circle id="cheekL" cx="52" cy="94" r="13" fill="#fbe3b8"/>
+        <circle id="cheekR" cx="148" cy="94" r="13" fill="#fbe3b8"/>
+        <circle cx="58" cy="88" r="8" fill="#f2a7bb" opacity=".65"/>
+        <circle cx="142" cy="88" r="8" fill="#f2a7bb" opacity=".65"/>
+        <g id="eyesOpen"><circle cx="76" cy="70" r="7" fill="#3a2a1e"/><circle cx="124" cy="70" r="7" fill="#3a2a1e"/>
+          <circle cx="78.5" cy="67.5" r="2.4" fill="#fff"/><circle cx="126.5" cy="67.5" r="2.4" fill="#fff"/></g>
+        <g id="eyesHappy" style="display:none"><path d="M66 72 Q76 60 86 72" stroke="#3a2a1e" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M114 72 Q124 60 134 72" stroke="#3a2a1e" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+        <g id="eyesSleep" style="display:none"><path d="M66 70 Q76 76 86 70" stroke="#3a2a1e" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M114 70 Q124 76 134 70" stroke="#3a2a1e" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+        <ellipse cx="100" cy="86" rx="6" ry="4.5" fill="#e87a90"/>
+        <path id="mouth" d="M100 91 Q100 98 92 99 M100 91 Q100 98 108 99" stroke="#b5654d" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <path d="M30 84 H6 M32 94 L10 100 M170 84 H194 M168 94 L190 100" stroke="#d9c2a3" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="66" cy="156" rx="16" ry="8" fill="#f2a7bb"/>
+        <ellipse cx="134" cy="156" rx="16" ry="8" fill="#f2a7bb"/>
+        <ellipse cx="46" cy="122" rx="11" ry="15" class="furMain" fill="#f7c873" transform="rotate(18 46 122)"/>
+        <ellipse cx="154" cy="122" rx="11" ry="15" class="furMain" fill="#f7c873" transform="rotate(-18 154 122)"/>
+        <g id="dressBack" style="display:none"></g>
+        <g id="dressNeck" style="display:none"></g>
+        <g id="dressHat" style="display:none"></g>
+      </svg>
+    </div>
+    <div class="bubble" id="bubble" style="left:40%;bottom:52%">おはよう！</div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div class="identity" id="identity"></div>
+
+  <div class="panel" id="panel"></div>
+  <div class="log" id="log"></div>
+
+  <div class="tabs">
+    <button data-tab="zukan" class="on">図鑑</button>
+    <button data-tab="gacha">ガチャ・着せ替え</button>
+    <button data-tab="farm">畑・料理</button>
+    <button data-tab="diary">夢日記</button>
+  </div>
+  <div class="panel" id="tabPanel"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div style="font-size:52px">🐹</div>
+    <h2>よるのほっぺ倉庫</h2>
+    <p>ハムスターは、食べるより「ほっぺに詰めて運んで、巣に隠す」生き物。<br>
+    何を備蓄するかで、性格も夢も変わっていきます。<br>種類と名前を選んでください。</p>
+    <div class="species" id="speciesSelect"></div>
+    <input id="nameInput" maxlength="8" placeholder="なまえ（8文字まで）" value="ぽてと">
+    <button class="bigbtn" id="startBtn">いっしょに暮らす</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= データ ================= */
+const FOODS=[
+ {id:"seed", e:"🌻", n:"ひまわりの種", price:0,  nut:14, size:1, note:"基本のごはん"},
+ {id:"carrot",e:"🥕", n:"にんじん",     price:4,  nut:18, size:2, note:"カリカリ甘い"},
+ {id:"apple", e:"🍎", n:"りんご",       price:6,  nut:20, size:2, note:"しゃきしゃき"},
+ {id:"broccoli",e:"🥦",n:"ブロッコリー",price:6,  nut:22, size:2, note:"森みたい"},
+ {id:"cheese",e:"🧀", n:"チーズ",       price:10, nut:28, size:2, note:"ごちそう"},
+ {id:"berry", e:"🍓", n:"いちご",       price:12, nut:26, size:1, note:"あまい宝石"},
+];
+const TREASURES=[
+ {id:"marble",e:"🔮",n:"ビー玉",d:"月みたいに光る"},
+ {id:"acorn", e:"🌰",n:"どんぐり",d:"帽子つきの宝物"},
+ {id:"star",  e:"⭐",n:"星型の石",d:"夜の落とし物"},
+ {id:"key",   e:"🗝️",n:"小さな鍵",d:"どこかの扉の鍵"},
+ {id:"gold",  e:"✨",n:"金の種",d:"食べたらもったいない"},
+ {id:"feather",e:"🪶",n:"白い羽根",d:"ふわりと軽い"},
+ {id:"shell", e:"🐚",n:"貝がら",d:"海の音がするらしい"},
+ {id:"gem",   e:"💎",n:"青い宝石",d:"倉庫の奥で光る"},
+];
+const CUSTOMS=[
+ {id:"bed1",kind:"bedding",n:"さくら床材",c:"#f7d7dd",price:20},
+ {id:"bed2",kind:"bedding",n:"若草床材",c:"#d9ecc4",price:20},
+ {id:"bed3",kind:"bedding",n:"星空床材",c:"#cfd6f2",price:35},
+ {id:"hou1",kind:"house",n:"いちごハウス",c:"#e87a90",price:25},
+ {id:"hou2",kind:"house",n:"抹茶ハウス",c:"#7fb069",price:25},
+ {id:"hou3",kind:"house",n:"夜空ハウス",c:"#5a6396",price:40},
+ {id:"whe1",kind:"wheel",n:"ミント回し車",c:"#5db8a6",price:25},
+ {id:"whe2",kind:"wheel",n:"ぶどう回し車",c:"#9b72c9",price:25},
+ {id:"whe3",kind:"wheel",n:"金色回し車",c:"#e8b93c",price:50},
+];
+const PHASES=["朝","昼","夕","夜"];
+const GROWTH=[{min:1,n:"赤ちゃん",scale:.72,cap:3},{min:3,n:"若者",scale:.86,cap:5},
+              {min:6,n:"大人",scale:1,cap:7},{min:10,n:"ベテラン",scale:1.08,cap:9}];
+const PERSONALITY={eat:"食いしん坊",explore:"探検家",love:"甘えん坊",craft:"職人"};
+const DREAMS={
+ eat:["夢の中で、ひまわり畑をまるごとほっぺに詰めた。","倉庫がチーズの山になる夢を見た。","いちごの雨が降る夢。全部受け止めた。"],
+ explore:["トンネルの先に、海が広がる夢を見た。","星の上を回し車で走る夢を見た。","知らない巣穴を探検する夢。宝物だらけだった。"],
+ love:["あたたかい手のひらで眠る夢を見た。","名前を呼ばれる夢。何度も振り返った。","毛布にくるまれる夢を見た。"],
+ craft:["倉庫をきれいに並べ直す夢を見た。","巣の設計図を描く夢。完璧な間取りだった。","種を色ごとに仕分ける夢を見た。"],
+};
+const EVENTS=[
+ {t:"ケージのすみで宝物を掘り当てた！",fx:s=>{gainTreasure();}},
+ {t:"脱走しかけて、でも戻ってきた。えらい。",fx:s=>{s.love=clamp(s.love+6);}},
+ {t:"床材で立派な山を作った。職人の仕事だ。",fx:s=>{s.points.craft+=2;}},
+ {t:"水を飲みすぎて、ほっぺがちゃぷちゃぷ。",fx:s=>{s.energy=clamp(s.energy+5);}},
+ {t:"回し車を勝手に回して、種コインを見つけた。",fx:s=>{s.coins+=5;}},
+];
+
+const SPECIES=[
+ {id:"golden",n:"ゴールデン",coat:"ノーマル／キンクマ系",size:"15〜20cm",desc:"温厚で人懐っこい大柄さん。ほっぺ容量+2",main:"#e8a558",light:"#f7c873",stripe:0,scale:1.12,capBonus:2,trait:"pouch"},
+ {id:"kinkuma",n:"キンクマ",coat:"ゴールデンの毛色",size:"15〜20cm",desc:"全身クリーム色の人気者。ほっぺ容量+2",main:"#f2cf9e",light:"#fbe3b8",stripe:0,scale:1.12,capBonus:2,trait:"pouch"},
+ {id:"djungarian",n:"ジャンガリアン",coat:"ブルーサファイア系",size:"7〜12cm",desc:"おっとり温和。背中に1本線。なでるとなかよし多め",main:"#aebdd0",light:"#d7e0ec",stripe:.55,scale:.92,capBonus:0,trait:"love"},
+ {id:"pudding",n:"プディング",coat:"ジャンガリアンの毛色",size:"7〜12cm",desc:"薄茶色でプリンみたい。食いしん坊に育ちやすい",main:"#eccd8f",light:"#f7e3b0",stripe:.35,scale:.94,capBonus:0,trait:"eat"},
+ {id:"roborovski",n:"ロボロフスキー",coat:"ノーマル",size:"6〜7cm",desc:"最小でちょこまか速い。回し車ボーナス",main:"#d9b48a",light:"#f0dcbc",stripe:0,scale:.78,capBonus:-1,trait:"wheel"},
+ {id:"campbell",n:"キャンベル",coat:"ノーマル",size:"7〜12cm",desc:"野生的で活発。探検と職人が伸びやすい",main:"#c99b6d",light:"#e8cda6",stripe:.4,scale:.92,capBonus:0,trait:"craft"},
+ {id:"chinese",n:"チャイニーズ",coat:"茶色・白いおなか",size:"9〜11.5cm",desc:"スリムで尾が長め、大きな目。探検ボーナス",main:"#b98a5e",light:"#e2c49c",stripe:.5,scale:.95,capBonus:0,trait:"explore"},
+];
+const DRESS=[
+ {id:"ribbon",kind:"hat",e:"🎀",n:"赤いリボン",r:"N",svg:'<path d="M100 26 L72 8 Q60 26 76 36 Z M100 26 L128 8 Q140 26 124 36 Z" fill="#e87a90"/><circle cx="100" cy="26" r="8" fill="#d95f7c"/>'},
+ {id:"strawhat",kind:"hat",e:"👒",n:"麦わら帽子",r:"N",svg:'<ellipse cx="100" cy="34" rx="52" ry="12" fill="#ecd28a"/><path d="M72 34 Q76 8 100 8 Q124 8 128 34 Z" fill="#f4df9e"/><rect x="72" y="27" width="56" height="8" fill="#e87a90"/>'},
+ {id:"flower",kind:"hat",e:"🌸",n:"花かんむり",r:"R",svg:'<path d="M58 44 Q100 12 142 44" stroke="#7fb069" stroke-width="6" fill="none"/><circle cx="66" cy="36" r="9" fill="#f2a7bb"/><circle cx="88" cy="26" r="9" fill="#fff"/><circle cx="112" cy="26" r="9" fill="#f2a7bb"/><circle cx="134" cy="36" r="9" fill="#ffe9a8"/>'},
+ {id:"starhat",kind:"hat",e:"⭐",n:"星の帽子",r:"SR",svg:'<path d="M64 40 Q78 2 118 6 Q104 22 112 40 Z" fill="#5a6396"/><path d="M118 6 l4 10 10 1 -8 7 3 10 -9-6 -9 6 3-10 -8-7 10-1 Z" fill="#ffe9a8"/>'},
+ {id:"scarf",kind:"neck",e:"🧣",n:"赤いマフラー",r:"N",svg:'<path d="M58 118 Q100 136 142 118 L146 134 Q100 152 54 134 Z" fill="#d95f5f"/><rect x="124" y="128" width="16" height="34" rx="6" fill="#c94f4f"/>'},
+ {id:"bowtie",kind:"neck",e:"🎩",n:"蝶ネクタイ",r:"R",svg:'<path d="M100 126 L72 112 L72 140 Z M100 126 L128 112 L128 140 Z" fill="#5a6396"/><circle cx="100" cy="126" r="8" fill="#454a6e"/>'},
+ {id:"bell",kind:"neck",e:"🔔",n:"金の鈴",r:"R",svg:'<path d="M64 116 Q100 134 136 116" stroke="#d95f7c" stroke-width="7" fill="none"/><circle cx="100" cy="134" r="11" fill="#e8b93c"/><circle cx="100" cy="138" r="3" fill="#8a6748"/>'},
+ {id:"backpack",kind:"back",e:"🎒",n:"探検リュック",r:"R",svg:'<rect x="150" y="96" width="34" height="42" rx="12" fill="#7fb069"/><rect x="158" y="110" width="18" height="16" rx="5" fill="#5d8a4c"/><path d="M150 104 Q132 112 138 128" stroke="#5d8a4c" stroke-width="6" fill="none"/>'},
+ {id:"wings",kind:"back",e:"🪽",n:"小さな羽根",r:"SR",svg:'<path d="M156 92 Q196 62 192 96 Q178 92 186 110 Q168 112 158 122 Z" fill="#eaf4ff" stroke="#bcd6f2" stroke-width="3"/>'},
+ {id:"cape",kind:"back",e:"🦸",n:"星空マント",r:"SR",svg:'<path d="M146 104 Q196 116 190 162 Q160 150 142 138 Z" fill="#5a6396"/><circle cx="172" cy="128" r="4" fill="#ffe9a8"/><circle cx="160" cy="146" r="3" fill="#fff"/>'},
+];
+const FURNITURE=[
+ {id:"slide",e:"🛝",n:"すべり台",r:"N",x:63,y:30,bonus:"love",d:"遊ぶとなかよしが育つ"},
+ {id:"sand",e:"🏖️",n:"砂場",r:"N",x:38,y:12,bonus:"clean",d:"砂浴びできれいに"},
+ {id:"stick",e:"🪵",n:"かじり木",r:"N",x:52,y:12,bonus:"energy",d:"かじって元気回復"},
+ {id:"hammock",e:"🛏️",n:"ハンモック",r:"R",x:14,y:38,bonus:"energy",d:"よく眠れる"},
+ {id:"tube",e:"🌀",n:"トンネルチューブ",r:"R",x:70,y:12,bonus:"love",d:"くぐって大はしゃぎ"},
+ {id:"swing",e:"🎠",n:"ブランコ",r:"R",x:30,y:34,bonus:"love",d:"ゆらゆら楽しい"},
+ {id:"ferris",e:"🎡",n:"ミニ観覧車",r:"SR",x:80,y:34,bonus:"coins",d:"毎日種コインが見つかる"},
+ {id:"castle",e:"🏰",n:"お城ハウス",r:"SR",x:4,y:14,bonus:"love",d:"王様気分で暮らせる"},
+];
+const CROPS=[
+ {id:"sunflower",e:"🌻",n:"ひまわり",days:2,cost:3,yield:3,ing:"seed_ing",ingName:"ひまわりの種"},
+ {id:"wheat",e:"🌾",n:"小麦",days:2,cost:3,yield:2,ing:"wheat",ingName:"小麦粉"},
+ {id:"carrot_c",e:"🥕",n:"にんじん",days:2,cost:4,yield:2,ing:"carrot_ing",ingName:"にんじん"},
+ {id:"broccoli_c",e:"🥦",n:"ブロッコリー",days:3,cost:5,yield:2,ing:"broccoli_ing",ingName:"ブロッコリー"},
+ {id:"strawberry_c",e:"🍓",n:"いちご",days:3,cost:6,yield:2,ing:"strawberry_ing",ingName:"いちご"},
+ {id:"pumpkin",e:"🎃",n:"かぼちゃ",days:3,cost:6,yield:2,ing:"pumpkin_ing",ingName:"かぼちゃ"},
+];
+const ING={seed_ing:["🌻","ひまわりの種"],wheat:["🌾","小麦粉"],carrot_ing:["🥕","にんじん"],
+ broccoli_ing:["🥦","ブロッコリー"],strawberry_ing:["🍓","いちご"],pumpkin_ing:["🎃","かぼちゃ"]};
+const RECIPES=[
+ {id:"cookie",e:"🍪",n:"ひまわりクッキー",need:{wheat:1,seed_ing:1},nut:36,love:4,size:1,d:"香ばしくて大好物"},
+ {id:"salad",e:"🥗",n:"森のサラダ",need:{broccoli_ing:1,carrot_ing:1},nut:34,love:2,size:2,d:"シャキシャキ健康ごはん"},
+ {id:"cake",e:"🍰",n:"にんじんケーキ",need:{carrot_ing:1,wheat:1,strawberry_ing:1},nut:46,love:8,size:2,d:"特別な日のケーキ"},
+ {id:"bar",e:"🍫",n:"ほっぺ満腹バー",need:{pumpkin_ing:1,wheat:1,seed_ing:1},nut:52,love:4,size:2,d:"備蓄にも最適な保存食"},
+ {id:"pudding_f",e:"🍮",n:"いちごプリン",need:{strawberry_ing:2,wheat:1},nut:44,love:10,size:1,d:"甘くてとろけるごちそう"},
+ {id:"plate",e:"🍱",n:"特製ごちそうプレート",need:{pumpkin_ing:1,broccoli_ing:1,strawberry_ing:1,seed_ing:1},nut:65,love:12,size:2,d:"全部入りの最高傑作"},
+];
+const KEY="hoppe-warehouse-v1";
+const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
+const $=id=>document.getElementById(id);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+
+function defaultState(name){
+ return {name:name||"ぽてと", day:1, phase:0, actions:1, coins:30,
+  hunger:70, energy:80, love:30, clean:85, pouch:0, pouchFoods:[], stock:2,
+  points:{eat:0,explore:0,love:0,craft:0}, foodsSeen:["seed"], treasures:[],
+  owned:[], applied:{}, diary:[], feedMode:"eat", nightDone:false, lastDream:"",
+  species:"golden", dressOwned:[], equipped:{}, furnitureOwned:[], placed:[],
+  plots:[null,null,null], ingredients:{}, cooked:{}, recipesSeen:[], gachaLast:""};
+}
+let S=null, tab="zukan", wheelTimer=null, wheelPos=0, wheelDir=1;
+
+function species(){ return SPECIES.find(x=>x.id===S.species)||SPECIES[0]; }
+function growth(){ let g=GROWTH[0]; for(const x of GROWTH) if(S.day>=x.min) g=x;
+ return {n:g.n, scale:g.scale*species().scale, cap:Math.max(2,g.cap+species().capBonus)}; }
+function personality(){
+ const p=S.points, max=Math.max(...Object.values(p));
+ if(max===0) return "これから";
+ return PERSONALITY[Object.keys(p).find(k=>p[k]===max)];
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+function say(text,left){ const b=$("bubble"); b.textContent=text; if(left!=null) b.style.left=left+"%"; }
+function log(html){ $("log").innerHTML=html; }
+function moveHam(left,flip){
+ const h=$("hamster"); h.style.left=left+"%";
+ h.querySelector("svg").classList.toggle("flip",!!flip);
+ say($("bubble").textContent, Math.max(2,left-4));
+}
+function hearts(){
+ const cage=$("cage"), h=$("hamster");
+ for(let i=0;i<3;i++){ const s=document.createElement("span"); s.className="hearts"; s.textContent="💗";
+  s.style.left=(parseFloat(h.style.left)+4+i*5)+"%"; s.style.bottom="46%"; s.style.animationDelay=(i*.18)+"s";
+  cage.appendChild(s); setTimeout(()=>s.remove(),1800); }
+}
+function gainTreasure(){
+ const rest=TREASURES.filter(t=>!S.treasures.includes(t.id));
+ if(!rest.length){ S.coins+=15; return "宝物は全部集めたので、種コイン15枚に替えた。"; }
+ const t=rnd(rest); S.treasures.push(t.id); return "宝物「"+t.n+"」"+t.e+" を手に入れた！";
+}
+
+/* ================= 描画 ================= */
+function render(){
+ const g=growth();
+ $("phasePill").textContent=PHASES[S.phase]+(S.phase===3?" ☾":"");
+ $("dayPill").textContent=S.day+"日目";
+ $("coins").textContent=S.coins;
+ $("cage").className="cage"+(S.phase===3?" night":S.phase===2?" evening":"");
+ const root=document.documentElement.style;
+ root.setProperty("--bedding",S.applied.bedding||"#f6dfae");
+ root.setProperty("--house",S.applied.house||"#c97b4a");
+ root.setProperty("--wheel",S.applied.wheel||"#e8843c");
+ $("stockNum").textContent=S.stock;
+ $("pile").textContent="🌻".repeat(Math.min(12,S.stock))||"（からっぽ）";
+ const dirt=Math.max(0,(70-S.clean)/70);
+ ["dirt1","dirt2","dirt3"].forEach(id=>$(id).style.opacity=dirt);
+ const ham=$("hamster"); ham.style.width=(19*g.scale)+"%";
+ const sp=species();
+ document.querySelectorAll(".furMain").forEach(e=>e.setAttribute("fill",sp.main));
+ document.querySelectorAll(".furLight").forEach(e=>e.setAttribute("fill",sp.light));
+ $("stripe").setAttribute("opacity",sp.stripe);
+ $("tail").setAttribute("rx",sp.id==="chinese"?26:14);
+ [["hat","dressHat"],["neck","dressNeck"],["back","dressBack"]].forEach(([kind,el])=>{
+   const item=DRESS.find(d=>d.id===S.equipped[kind]); const gEl=$(el);
+   if(item){ gEl.innerHTML=item.svg; gEl.style.display=""; } else gEl.style.display="none"; });
+ $("furnitureLayer").innerHTML=S.placed.map(id=>{const f=FURNITURE.find(x=>x.id===id);
+   return f?`<span class="furniture" style="left:${f.x}%;bottom:${f.y}%" title="${f.n}">${f.e}</span>`:"";}).join("");
+ const cheek=13+S.pouch*3.2;
+ $("cheekL").setAttribute("r",cheek); $("cheekR").setAttribute("r",cheek);
+ const sleepy=S.energy<25, happy=S.love>=60&&S.hunger>=40;
+ $("eyesOpen").style.display=(!sleepy&&!happy)?"":"none";
+ $("eyesHappy").style.display=happy&&!sleepy?"":"none";
+ $("eyesSleep").style.display=sleepy?"":"none";
+ const stats=[
+  ["おなか",S.hunger,"#e8843c"],["げんき",S.energy,"#7fb069"],["なかよし",S.love,"#f2a7bb"],
+  ["きれい",S.clean,"#5db8a6"],["ほっぺ",Math.round(S.pouch/g.cap*100),"#e8b93c",S.pouch+" / "+g.cap],
+ ];
+ $("stats").innerHTML=stats.map(([n,v,c,label])=>
+  `<div class="stat"><div class="name"><span>${n}</span><span>${label||v}</span></div>
+   <div class="bar"><i style="width:${v}%;background:${c}"></i></div></div>`).join("");
+ $("identity").innerHTML=
+  `<span class="pill">🐹 ${S.name}（${species().n}）</span><span class="pill">成長：${g.n}</span>
+   <span class="pill">性格：${personality()}</span><span class="pill">倉庫の備蓄：${S.stock}個</span>
+   <span class="pill">宝物：${S.treasures.length} / ${TREASURES.length}</span>`;
+ renderPanel(); renderTab(); save();
+}
+function cookedFoodsHtml(){
+ const items=RECIPES.filter(r=>(S.cooked[r.id]||0)>0);
+ if(!items.length) return `<p class="desc">畑で材料を育てて料理すると、手作りペットフードをあげられます（「畑・料理」タブ）。</p>`;
+ return `<h2 style="font-size:14px">🍳 手作りペットフード</h2><div class="foods">`+
+  items.map(r=>`<button class="food" onclick="feedCooked('${r.id}')">
+   <div class="e">${r.e}</div><div class="n">${r.n}</div>
+   <div class="p">残り${S.cooked[r.id]}個・大きさ${r.size}<br>${r.d}</div></button>`).join("")+`</div>`;
+}
+function actBtn(t,d,fn,cls,dis){
+ return `<button class="act ${cls||""}" ${dis?"disabled":""} onclick="${fn}"><div class="t">${t}</div><div class="d">${d}</div></button>`;
+}
+function renderPanel(){
+ const p=$("panel"), g=growth();
+ if(S.phase===0){
+  p.innerHTML=`<h2>🌅 ${S.day}日目の朝</h2>
+   <p class="desc">${S.lastDream?"昨夜の夢："+S.lastDream+"<br>":""}倉庫の備蓄を少し食べて、${S.name}が起きてきました。</p>
+   <div class="actions">${actBtn("お世話をはじめる","昼のあいだに4回お世話できます","startDay()","primary")}</div>`;
+ } else if(S.phase===1){
+  const foods=FOODS.map(f=>`<button class="food" ${S.coins<f.price?"disabled":""} onclick="feed('${f.id}')">
+    <div class="e">${f.e}</div><div class="n">${f.n}</div>
+    <div class="p">${f.price?f.price+"種コイン":"無料"}・大きさ${f.size}<br>${f.note}</div></button>`).join("");
+  p.innerHTML=`<h2>☀️ 昼のお世話（あと${S.actions}回）</h2>
+   <p class="desc">餌は「今食べる」か「ほっぺに詰める」かを選べます。詰めた分は夕方に倉庫へ運びます。</p>
+   <div class="toggle">
+     <button class="${S.feedMode==="eat"?"on":""}" onclick="setMode('eat')">🍽 今食べる</button>
+     <button class="${S.feedMode==="pouch"?"on":""}" onclick="setMode('pouch')">🐹 ほっぺに詰める（${S.pouch}/${g.cap}）</button>
+   </div>
+   <div class="foods">${foods}</div>
+   ${cookedFoodsHtml()}
+   <div class="actions">
+     ${actBtn("🤲 なでる","なかよし +8。甘えん坊に育ちます","pet()")}
+     ${actBtn("🧹 掃除する","きれい +30。職人に育ちます","cleanUp()")}
+     ${actBtn("💧 水を替える","げんき +8、きれい +5","water()")}
+     ${actBtn("🎡 遊ぶ","げんき -6、なかよし +5、種コイン +3","play()")}
+   </div>`;
+ } else if(S.phase===2){
+  p.innerHTML=`<h2>🌇 夕方のほっぺ詰め</h2>
+   <p class="desc">巣の倉庫へ運ぶ前に、もっと詰められます。容量（${g.cap}）を超えて詰めると、運ぶときに落として無駄になることがあります。今のほっぺ：<b>${S.pouch} / ${g.cap}</b></p>
+   <div class="actions">
+     ${actBtn("🌻 もっと詰める","ひまわりの種を1個詰める（詰めすぎ注意）","stuff()")}
+     ${actBtn("🏠 倉庫へ運ぶ","ほっぺの中身を備蓄にする","store()","green")}
+     ${actBtn("🌙 夜へ進む","運ばずに夜の活動へ（ほっぺはそのまま）","toNight()","primary")}
+   </div>`;
+ } else {
+  p.innerHTML=`<h2>☾ 夜の活動</h2>
+   <p class="desc">ハムスターは夜行性。回し車で種コインを稼ぐか、トンネルを探検して宝物を探すか、1つ選んでから眠ります。</p>
+   <div id="nightArea">${S.nightDone
+     ?`<div class="actions">${actBtn("💤 眠る","備蓄と体調で、明日の夢と状態が決まります","sleep()","primary")}</div>`
+     :`<div class="actions">
+        ${actBtn("🎡 回し車","タイミングよく止めて種コイン獲得","wheelGame()")}
+        ${actBtn("🕳 トンネル探検","3つの道から1つ選ぶ。宝物が眠っているかも","tunnelGame()")}
+       </div>`}
+   </div>`;
+ }
+}
+function renderTab(){
+ const p=$("tabPanel");
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+ if(tab==="zukan"){
+  const foods=FOODS.map(f=>{const got=S.foodsSeen.includes(f.id);
+   return `<div class="cell ${got?"":"locked"}"><div class="e">${got?f.e:"？"}</div>
+    <div class="n">${got?f.n:"？？？"}</div><div class="d">${got?f.note:"まだ出会っていない"}</div></div>`;}).join("");
+  const tres=TREASURES.map(t=>{const got=S.treasures.includes(t.id);
+   return `<div class="cell ${got?"":"locked"}"><div class="e">${got?t.e:"？"}</div>
+    <div class="n">${got?t.n:"？？？"}</div><div class="d">${got?t.d:"トンネルの奥かも"}</div></div>`;}).join("");
+  p.innerHTML=`<h2>餌図鑑</h2><div class="grid">${foods}</div>
+               <h2 style="margin-top:16px">宝物図鑑</h2><div class="grid">${tres}</div>`;
+ } else if(tab==="gacha"){
+  const dressCells=DRESS.map(d=>{const owned=S.dressOwned.includes(d.id), eq=S.equipped[d.kind]===d.id;
+   return `<div class="cell ${owned?"":"locked"}"><div class="e">${owned?d.e:"？"}</div>
+    <div class="n">${owned?d.n:"？？？"} <span class="rarity r${d.r}">${d.r}</span></div>
+    <div class="d">${{hat:"帽子",neck:"首もと",back:"背中"}[d.kind]}</div>
+    ${owned?`<button onclick="equip('${d.id}')">${eq?"外す":"着せる"}</button>`:""}</div>`;}).join("");
+  const furnCells=FURNITURE.map(f=>{const owned=S.furnitureOwned.includes(f.id), pl=S.placed.includes(f.id);
+   return `<div class="cell ${owned?"":"locked"}"><div class="e">${owned?f.e:"？"}</div>
+    <div class="n">${owned?f.n:"？？？"} <span class="rarity r${f.r}">${f.r}</span></div>
+    <div class="d">${owned?f.d:"ガチャで手に入る"}</div>
+    ${owned?`<button onclick="place('${f.id}')">${pl?"しまう":"置く"}</button>`:""}</div>`;}).join("");
+  const customCells=CUSTOMS.map(c=>{const owned=S.owned.includes(c.id), applied=S.applied[c.kind]===c.c;
+   return `<div class="cell ${owned?"":"locked"}"><div class="swatch" style="background:${owned?c.c:"#ddd"}"></div>
+    <div class="n">${owned?c.n:"？？？"}</div><div class="d">${owned?(applied?"使用中":"巣の色"):"ガチャで手に入る"}</div>
+    ${owned?`<button onclick="custom('${c.id}')">${applied?"使用中":"使う"}</button>`:""}</div>`;}).join("");
+  p.innerHTML=`<h2>🎰 ほっぺガチャ（15種コイン）</h2>
+   <p class="desc">着せ替えアイテム・ケージの家具や遊び道具・巣の色が出ます。かぶったら種コインと材料に替わります。回し車で種コインを稼ごう。</p>
+   ${S.gachaLast?`<div class="gachaResult">${S.gachaLast}</div>`:""}
+   <button class="bigbtn" ${S.coins<15?"disabled style='opacity:.45'":""} onclick="gacha()">ガチャを回す（残り${S.coins}種コイン）</button>
+   <h2 style="margin-top:18px">👗 着せ替え</h2><div class="grid">${dressCells}</div>
+   <h2 style="margin-top:18px">🛋 家具・遊び道具</h2><div class="grid">${furnCells}</div>
+   <h2 style="margin-top:18px">🎨 巣の色</h2><div class="grid">${customCells}</div>`;
+ } else if(tab==="farm"){
+  const plotCells=S.plots.map((pl,i)=>{
+   if(!pl) return `<div class="plot"><div class="e">🟫</div><div class="n">空き畑 ${i+1}</div>
+     <div class="d">種をまいて、${S.name}と一緒に育てよう</div>
+     ${CROPS.map(c=>`<button ${S.coins<c.cost?"disabled":""} onclick="plant(${i},'${c.id}')">${c.e}${c.n} ${c.cost}種</button>`).join(" ")}</div>`;
+   const c=CROPS.find(x=>x.id===pl.crop), left=c.days-pl.grown;
+   return `<div class="plot"><div class="e">${left<=0?c.e:pl.grown===0?"🌱":"🌿"}</div>
+     <div class="n">${c.n}</div><div class="d">${left<=0?"収穫できる！":`あと${left}日で収穫（眠ると育つ）`}<br>収穫で${ING[c.ing][1]}×${c.yield}</div>
+     <button ${left>0?"disabled":""} onclick="harvest(${i})">🐹 一緒に収穫する</button></div>`;}).join("");
+  const inv=Object.keys(ING).map(k=>`<span class="pill">${ING[k][0]} ${ING[k][1]} ×${S.ingredients[k]||0}</span>`).join("");
+  const recipes=RECIPES.map(r=>{
+   const can=Object.entries(r.need).every(([k,v])=>(S.ingredients[k]||0)>=v);
+   const need=Object.entries(r.need).map(([k,v])=>`${ING[k][0]}${ING[k][1]}×${v}`).join("＋");
+   return `<div class="recipe"><div class="e">${r.e}</div><div style="flex:1">
+     <div class="n">${r.n} ${S.recipesSeen.includes(r.id)?"":"（未作成）"}</div>
+     <div class="d">材料：${need}<br>${r.d}／おなか+${r.nut} なかよし+${r.love}／作った分：${S.cooked[r.id]||0}個</div></div>
+     <button ${can?"":"disabled"} onclick="cook('${r.id}')">作る</button></div>`;}).join("");
+  p.innerHTML=`<h2>🌱 ${S.name}との畑</h2>
+   <p class="desc">材料を育てて収穫し、手作りペットフードを作りましょう。収穫はハムスターと一緒に行うと、おまけが見つかることがあります。</p>
+   <div class="plots">${plotCells}</div>
+   <h2 style="margin-top:18px">🧺 材料</h2><div class="inv">${inv}</div>
+   <h2>🍳 ペットフード作り</h2>${recipes}`;
+ } else {
+  p.innerHTML=`<h2>夢日記</h2><div class="diary">${
+   S.diary.length?S.diary.slice().reverse().map(d=>`<div><span class="day">${d.day}日目</span>${d.text}</div>`).join("")
+   :"<div>まだ夢を見ていません。夜に眠ると記録されます。</div>"}</div>`;
+ }
+}
+
+/* ================= 行動 ================= */
+function spendAction(){
+ S.actions--; S.hunger=clamp(S.hunger-3); S.clean=clamp(S.clean-2);
+ if(S.actions<=0){ S.phase=2; say("夕方だ。ほっぺ、運ばなきゃ"); moveHam(30,true);
+  log("夕方になりました。<b>ほっぺの中身を倉庫へ運ぶ</b>時間です。"); maybeEvent(); }
+ render();
+}
+function maybeEvent(){
+ if(Math.random()<0.28){ const ev=rnd(EVENTS); const before=log.length; ev.fx(S);
+  log("✨ "+ev.t); say("！"); }
+}
+function startDay(){
+ S.phase=1; S.actions=4;
+ const eat=Math.min(3,S.stock); S.stock-=eat; S.hunger=clamp(S.hunger+eat*9);
+ say("今日もよろしく！"); moveHam(42,false);
+ log(`倉庫から<b>${eat}個</b>食べて元気いっぱい。お世話をはじめましょう。`);
+ render();
+}
+function setMode(m){ S.feedMode=m; render(); }
+function feed(id){
+ const f=FOODS.find(x=>x.id===id); if(S.coins<f.price||S.actions<=0) return;
+ S.coins-=f.price; if(!S.foodsSeen.includes(id)) S.foodsSeen.push(id);
+ moveHam(44,false);
+ if(S.feedMode==="eat"){
+  S.hunger=clamp(S.hunger+f.nut); S.points.eat+=2; say("もぐもぐ…おいしい！");
+  log(`<b>${f.n}</b>${f.e} を食べた。おなか +${f.nut}。`);
+ } else {
+  S.pouch+=f.size; S.pouchFoods.push(id); S.points.craft+=1;
+  say(S.pouch>growth().cap?"ほっぺ、ぱんぱん…！":"詰めた！あとで運ぶね");
+  log(`<b>${f.n}</b>${f.e} をほっぺに詰めた（大きさ${f.size}）。ほっぺ ${S.pouch}/${growth().cap}。`);
+ }
+ spendAction();
+}
+function pet(){ if(S.actions<=0)return; S.love=clamp(S.love+(species().trait==="love"?12:8)); S.points.love+=2;
+ say("えへへ、くすぐったい"); hearts(); log("なでたら目を細めた。<b>なかよし +8</b>。"); spendAction(); }
+function cleanUp(){ if(S.actions<=0)return; S.clean=clamp(S.clean+30); S.points.craft+=2;
+ moveHam(36,true); say("おうち、きれい！"); log("掃除完了。<b>きれい +30</b>。巣が気持ちよくなった。"); spendAction(); }
+function water(){ if(S.actions<=0)return; S.energy=clamp(S.energy+8); S.clean=clamp(S.clean+5);
+ moveHam(56,false); say("ごくごく…"); log("新しい水を飲んだ。<b>げんき +8</b>。"); spendAction(); }
+function play(){ if(S.actions<=0)return; S.energy=clamp(S.energy-6); S.love=clamp(S.love+5); S.coins+=3;
+ moveHam(62,false); say("わーい！"); hearts(); log("一緒に遊んだ。<b>なかよし +5、種コイン +3</b>。"); spendAction(); }
+function stuff(){
+ S.pouch+=1; S.pouchFoods.push("seed"); S.points.eat+=1;
+ say(S.pouch>growth().cap?"もう入らないよ…！":"もっと詰める！");
+ log(`ひまわりの種を詰めた。ほっぺ <b>${S.pouch}/${growth().cap}</b>。`); render();
+}
+function store(){
+ if(S.pouch===0){ log("ほっぺは空っぽ。先に詰めましょう。"); return; }
+ const over=Math.max(0,S.pouch-growth().cap);
+ let dropped=0; for(let i=0;i<over;i++) if(Math.random()<0.6) dropped++;
+ const kept=S.pouch-dropped; S.stock+=kept; S.pouch=0; S.pouchFoods=[];
+ S.points.craft+=3; S.clean=clamp(S.clean-dropped*4);
+ moveHam(24,true); say("倉庫にしまったよ！");
+ log(`倉庫へ<b>${kept}個</b>運んだ。${dropped?`詰めすぎて<b>${dropped}個</b>落としてしまった…`:"落とさず完璧！"} 備蓄は合計${S.stock}個。`);
+ render();
+}
+function toNight(){ S.phase=3; S.nightDone=false; say("夜だ！活動開始！"); moveHam(68,false);
+ log("夜になりました。回し車かトンネル探検、どちらか1つ選んでください。"); render(); }
+
+/* 回し車ミニゲーム */
+function wheelGame(){
+ moveHam(74,false); say("回すよー！");
+ $("nightArea").innerHTML=`<p class="desc">マーカーが緑のゾーンに来たら止めてください。真ん中ほど種コインが増えます。</p>
+  <div class="gauge"><div class="zone-good" style="left:62%;width:26%"></div>
+  <div class="zone-best" style="left:71%;width:8%"></div>
+  <div class="marker" id="marker" style="left:0%"></div></div>
+  <button class="bigbtn" onclick="stopWheel()">止める！</button>`;
+ $("wheelSvg").classList.add("spinning");
+ wheelPos=0; wheelDir=1;
+ clearInterval(wheelTimer);
+ wheelTimer=setInterval(()=>{ wheelPos+=wheelDir*2.4;
+  if(wheelPos>=98){wheelPos=98;wheelDir=-1;} if(wheelPos<=0){wheelPos=0;wheelDir=1;}
+  const m=$("marker"); if(m) m.style.left=wheelPos+"%"; },16);
+}
+function stopWheel(){
+ clearInterval(wheelTimer); $("wheelSvg").classList.remove("spinning");
+ const d=Math.abs(wheelPos-75);
+ let gain=d<=4?24:d<=13?14:d<=25?7:2; if(species().trait==="wheel") gain+=6;
+ S.coins+=gain; S.energy=clamp(S.energy-10); S.hunger=clamp(S.hunger-8); S.nightDone=true;
+ say(gain>=14?"最高の走り！":"ふう、走った…");
+ log(`回し車を回して<b>種コイン +${gain}</b>。${gain>=24?"完璧なタイミング！":""}`);
+ render();
+}
+/* トンネル探検 */
+function tunnelGame(){
+ moveHam(82,false); say("どの道にしよう…");
+ $("nightArea").innerHTML=`<p class="desc">トンネルが3つに分かれています。どこへ進みますか？</p>
+  <div class="actions">
+   ${actBtn("🌿 草のにおいの道","何か食べ物がありそう","explore('food')")}
+   ${actBtn("✨ きらきら光る道","宝物の気配がする","explore('treasure')")}
+   ${actBtn("🌙 静かな暗い道","何が待っているか分からない","explore('mystery')")}
+  </div>`;
+}
+function explore(kind){
+ S.points.explore+=(species().trait==='explore'?5:3); S.energy=clamp(S.energy-8); S.hunger=clamp(S.hunger-6); S.nightDone=true;
+ let msg="";
+ if(kind==="food"){ const n=2+Math.floor(Math.random()*3); S.stock+=n; S.pouch=0;
+  msg=`食べ物の山を発見！倉庫の備蓄 <b>+${n}個</b>。`; say("ごちそう発見！"); }
+ else if(kind==="treasure"){ msg=gainTreasure(); say("見つけた！"); hearts(); }
+ else { const r=Math.random();
+  if(r<0.4){ msg=gainTreasure(); say("すごいもの見つけた！"); }
+  else if(r<0.75){ const n=5+Math.floor(Math.random()*8); S.coins+=n;
+   msg=`種コインの山を見つけた。<b>+${n}枚</b>。`; say("お宝だ！"); }
+  else { S.love=clamp(S.love+6); msg="迷子になりかけたけど、名前を呼ぶ声で戻ってきた。<b>なかよし +6</b>。"; say("ただいま…"); } }
+ log("🕳 トンネル探検："+msg); render();
+}
+function sleep(){
+ const p=S.points, max=Math.max(...Object.values(p));
+ const key=max===0?"love":Object.keys(p).find(k=>p[k]===max);
+ let dream=rnd(DREAMS[key]);
+ if(S.stock>=10) dream="倉庫いっぱいの備蓄に囲まれて眠る、安心の夢を見た。";
+ if(S.hunger<30) dream="おなかが空いて、ごちそうの夢ばかり見た。";
+ S.diary.push({day:S.day,text:dream}); S.lastDream=dream;
+ S.plots.forEach(pl=>{ if(pl) pl.grown++; });
+ S.placed.forEach(id=>{ const f=FURNITURE.find(x=>x.id===id); if(!f) return;
+   if(f.bonus==="coins") S.coins+=4; else S[f.bonus]=clamp(S[f.bonus]+4); });
+ S.energy=clamp(S.energy+55); S.hunger=clamp(S.hunger-12); S.clean=clamp(S.clean-6);
+ S.day++; S.phase=0; S.actions=1; S.nightDone=false;
+ say("おはよう…"); moveHam(14,false);
+ const g=growth();
+ log(`☀️ <b>${S.day}日目</b>の朝。${dream} 成長段階は「${g.n}」、性格は「${personality()}」。`);
+ render();
+}
+
+function gacha(){
+ if(S.coins<15) return; S.coins-=15;
+ const pool=[...DRESS.map(d=>({type:"dress",item:d})),...FURNITURE.map(f=>({type:"furniture",item:f})),
+             ...CUSTOMS.map(c=>({type:"custom",item:{...c,e:"🎨",r:"N"}}))];
+ const weights={N:10,R:5,SR:2};
+ let total=pool.reduce((a,x)=>a+weights[x.item.r],0), roll=Math.random()*total, pick=pool[0];
+ for(const x of pool){ roll-=weights[x.item.r]; if(roll<=0){ pick=x; break; } }
+ const it=pick.item;
+ const ownedList=pick.type==="dress"?S.dressOwned:pick.type==="furniture"?S.furnitureOwned:S.owned;
+ if(ownedList.includes(it.id)){
+   S.coins+=8; const ing=rnd(Object.keys(ING)); S.ingredients[ing]=(S.ingredients[ing]||0)+1;
+   S.gachaLast=`${it.e}「${it.n}」がかぶった！ 種コイン8枚と${ING[ing][0]}${ING[ing][1]}に替えた。`;
+ } else {
+   ownedList.push(it.id);
+   S.gachaLast=`🎉 <span class="rarity r${it.r}">${it.r}</span> ${it.e}「${it.n}」を手に入れた！`;
+   if(pick.type==="dress") S.equipped[it.kind]=it.id;
+   if(pick.type==="furniture"&&!S.placed.includes(it.id)) S.placed.push(it.id);
+   if(pick.type==="custom") S.applied[it.kind]=it.c;
+   hearts();
+ }
+ say("ガチャ、わくわく！"); log(S.gachaLast); render();
+}
+function equip(id){ const d=DRESS.find(x=>x.id===id);
+ S.equipped[d.kind]=S.equipped[d.kind]===id?null:id;
+ say(S.equipped[d.kind]?"似合う？":"脱いだよ"); hearts(); render(); }
+function place(id){ const i=S.placed.indexOf(id);
+ if(i>=0) S.placed.splice(i,1); else S.placed.push(id); render(); }
+function plant(i,cropId){ const c=CROPS.find(x=>x.id===cropId);
+ if(S.coins<c.cost||S.plots[i]) return; S.coins-=c.cost;
+ S.plots[i]={crop:cropId,grown:0}; S.points.craft+=1;
+ say("一緒に育てようね"); moveHam(30,true);
+ log(`畑に<b>${c.n}</b>${c.e}の種をまいた。${c.days}日で収穫できます。`); render(); }
+function harvest(i){ const pl=S.plots[i]; if(!pl) return;
+ const c=CROPS.find(x=>x.id===pl.crop); if(pl.grown<c.days) return;
+ let n=c.yield, bonus="";
+ if(Math.random()<0.35+(species().trait==="craft"?0.2:0)){ n+=1; bonus=` ${S.name}がおまけを見つけた！`; }
+ S.ingredients[c.ing]=(S.ingredients[c.ing]||0)+n; S.plots[i]=null;
+ S.points.craft+=2; S.love=clamp(S.love+3);
+ say("収穫できた！"); moveHam(30,true); hearts();
+ log(`<b>${c.n}</b>を一緒に収穫。${ING[c.ing][0]}${ING[c.ing][1]} ×${n}。${bonus}`); render(); }
+function cook(id){ const r=RECIPES.find(x=>x.id===id);
+ if(!Object.entries(r.need).every(([k,v])=>(S.ingredients[k]||0)>=v)) return;
+ Object.entries(r.need).forEach(([k,v])=>S.ingredients[k]-=v);
+ S.cooked[id]=(S.cooked[id]||0)+1; S.points.craft+=2;
+ if(!S.recipesSeen.includes(id)) S.recipesSeen.push(id);
+ say("いいにおい…！"); hearts();
+ log(`手作りペットフード<b>${r.n}</b>${r.e}を作った。昼のお世話であげられます。`); render(); }
+function feedCooked(id){ const r=RECIPES.find(x=>x.id===id);
+ if(!(S.cooked[id]>0)||S.actions<=0) return; S.cooked[id]--;
+ moveHam(44,false);
+ if(S.feedMode==="eat"){
+   S.hunger=clamp(S.hunger+r.nut); S.love=clamp(S.love+r.love); S.points.eat+=3;
+   say("手作り、最高…！"); hearts();
+   log(`<b>${r.n}</b>${r.e}を食べた。おなか+${r.nut}、なかよし+${r.love}。`);
+ } else {
+   S.pouch+=r.size; S.pouchFoods.push(id); S.points.craft+=1;
+   say("大事に倉庫へ運ぶね");
+   log(`<b>${r.n}</b>${r.e}をほっぺに詰めた（大きさ${r.size}）。ほっぺ ${S.pouch}/${growth().cap}。`);
+ }
+ spendAction(); }
+function custom(id){
+ const c=CUSTOMS.find(x=>x.id===id);
+ if(!S.owned.includes(id)) return;
+ S.applied[c.kind]=c.c; S.points.craft+=2; say("おうち、可愛くなった！"); hearts(); render();
+}
+
+/* ================= 初期化 ================= */
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab; renderTab();});
+$("hamster").onclick=()=>{ if(S.phase===1){ pet(); } else { say(rnd(["くすぐったい！","えへへ","もっと撫でて","ほっぺ、見て"])); hearts(); } };
+$("fsBtn").onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen();
+ else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); };
+$("resetBtn").onclick=()=>{ if(confirm("最初からやり直しますか？記録は消えます。")){
+ localStorage.removeItem(KEY); location.reload(); } };
+let selectedSpecies="golden";
+function renderSpeciesSelect(){
+ $("speciesSelect").innerHTML=SPECIES.map(sp=>
+  `<button type="button" class="sp ${selectedSpecies===sp.id?"on":""}" onclick="selectSpecies('${sp.id}')">
+   <div class="dot" style="background:${sp.main}"></div><div class="n">${sp.n}</div>
+   <div class="d">${sp.coat}・${sp.size}<br>${sp.desc}</div></button>`).join("");
+}
+function selectSpecies(id){ selectedSpecies=id; renderSpeciesSelect(); }
+$("startBtn").onclick=()=>{
+ const name=($("nameInput").value||"ぽてと").trim().slice(0,8)||"ぽてと";
+ S=defaultState(name); S.species=selectedSpecies; $("overlay").classList.remove("show");
+ say("はじめまして！"); moveHam(42,false);
+ log(`<b>${name}</b>との暮らしが始まりました。朝の「お世話をはじめる」からどうぞ。`);
+ render();
+};
+(function init(){
+ try{ S=JSON.parse(localStorage.getItem(KEY)); }catch(e){ S=null; }
+ if(!S||!S.name){ S=defaultState("ぽてと"); $("overlay").classList.add("show"); }
+ else S=Object.assign(defaultState(S.name),S);
+ renderSpeciesSelect();
+ log(`おかえりなさい。<b>${S.name}</b>は${S.day}日目、${PHASES[S.phase]}の時間です。`);
+ render();
+})();
+</script>
+</body>
+</html>
